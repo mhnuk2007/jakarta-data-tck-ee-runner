@@ -17,7 +17,7 @@ Contributions should preserve the following principles:
 
 ## Workflow: Making Changes
 
-> **Note:** The `main` branch is protected — please submit all changes via a feature branch and Pull Request. Browse [Open Issues](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues) or [`good first issue`](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/labels/good%20first%20issue) to pick up a task.
+> **Note:** The `main` branch is protected — please submit all changes via a feature branch and Pull Request. See [ISSUES.md](ISSUES.md) for the prioritized roadmap (including tasks requiring no local application server), or browse [Open Issues](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues) and [`good first issue`](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/labels/good%20first%20issue).
 
 ### 1. Create a Branch
 
@@ -115,6 +115,7 @@ Always update documentation when modifying configuration or adding new modules:
 * `README.md` — project overview, module status, and quickstart commands
 * `TESTING.md` — testing matrix, commands, and diagnostic guidelines
 * `CONTRIBUTING.md` — contribution workflow and module development guide
+* `ISSUES.md` — prioritized issue roadmap, starter guide, and cross-issue dependencies
 * `CODE_OF_CONDUCT.md` — community expectations
 * `SECURITY.md` — security reporting
 

@@ -20,6 +20,7 @@ jakarta-data-tck-ee-runner/                       <-- Root aggregator & TCK BOM 
 ├── pom.xml                                       <-- Root POM: shared dependencies & TCK properties
 ├── README.md                                     <-- Project overview, architecture & quickstart
 ├── CONTRIBUTING.md                               <-- Contribution standards & PR workflows
+├── ISSUES.md                                     <-- Prioritized issue roadmap & starter guide
 ├── TESTING.md                                    <-- Matrix of tested scenarios, flags & troubleshooting
 ├── scripts/                                      <-- Helper scripts for resuming runs
 └── runners/
@@ -156,8 +157,9 @@ Open Liberty currently supports a beta of Jakarta Data 1.1 alongside Jakarta Per
 
 ## Contributing
 
-Contributions are welcome! Browse our [Open Issues](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues) or start with a [`good first issue`](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/labels/good%20first%20issue). Please read:
+Contributions are welcome! Browse [ISSUES.md](ISSUES.md) for the prioritized roadmap, or jump straight to [Open Issues](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues) and [`good first issue`](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/labels/good%20first%20issue). Please read:
 * [CONTRIBUTING.md](CONTRIBUTING.md)
+* [ISSUES.md](ISSUES.md)
 * [TESTING.md](TESTING.md)
 * [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 * [SECURITY.md](SECURITY.md)
