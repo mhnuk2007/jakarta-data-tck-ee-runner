@@ -10,7 +10,9 @@ This repository is primarily a test runner and development tool. Nevertheless, s
 
 Please do not disclose an unpatched security vulnerability through a public issue.
 
-Report security concerns privately to the project maintainer.
+Report security concerns privately using [GitHub Private Vulnerability Reporting](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/security/advisories/new) (`https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/security/advisories/new`).
+
+The project maintainer aims to acknowledge new reports within **72 hours** and provide an initial triage assessment within **7 days**.
 
 Include as much of the following information as possible:
 

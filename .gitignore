@@ -19,3 +19,11 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Environment and secret/keystore files
+*.env
+.env.*
+*.pem
+*.key
+*.jks
+*.p12
