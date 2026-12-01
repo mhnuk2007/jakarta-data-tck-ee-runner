@@ -2,20 +2,22 @@
 
 Thank you for contributing to the Jakarta Data TCK Multi-Provider Runner.
 
-This project is intended to provide a modular, reusable runner for executing Jakarta Data 1.1 TCK tests against Jakarta EE runtimes (including Open Liberty and GlassFish).
+This project is intended to provide a modular, reusable runner for executing Jakarta Data 1.1 TCK tests against Jakarta EE runtimes (including Open Liberty, GlassFish, and WildFly).
 
 ## Project Architecture & Principles
 
 Contributions should preserve the following principles:
 
-* **Keep the Runner Generic & Modular**: Use the multi-module Maven reactor (`runners/runner-liberty`, `runners/runner-glassfish`). Server-specific logic stays inside the server's child runner module.
+* **Keep the Runner Generic & Modular**: Use the multi-module Maven reactor (`runners/runner-liberty`, `runners/runner-glassfish`, `runners/runner-wildfly`). Server-specific logic stays inside the server's child runner module.
 * **Centralize Specifications**: Specification versions, TCK dependencies, Arquillian BOMs, and shared test properties belong in the root `pom.xml` (`<dependencyManagement>` / `<pluginManagement>`).
 * **Clean Separation of Concerns**: Keep runtime-specific defects separate from runner infrastructure. Do not add hacks to the generic runner to mask server bugs.
-* **Make Test Execution Reproducible**: Use standard Maven module commands (`-pl runners/runner-<server>`) with explicit server home parameters (`-Dliberty.installDirectory=...`, `-Dglassfish.home=...`).
+* **Make Test Execution Reproducible**: Use standard Maven module commands (`-pl runners/runner-<server>`) with explicit server home parameters (`-Dliberty.installDirectory=...`, `-Dglassfish.home=...`, `-Dwildfly.home=...`).
 
 ---
 
 ## Workflow: Making Changes
+
+> **Note:** The `main` branch is protected — please submit all changes via a feature branch and Pull Request. Browse [Open Issues](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues) or [`good first issue`](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/labels/good%20first%20issue) to pick up a task.
 
 ### 1. Create a Branch
 
@@ -34,7 +36,12 @@ git checkout -b <branch-name>
 
 ### 2. Testing Changes
 
-Verify that existing test executions still pass across the modules:
+Verify that reactor validation passes and existing test executions work across the modules you touch:
+
+#### Reactor Validation:
+```bash
+mvn -B validate
+```
 
 #### Open Liberty:
 ```bash
@@ -47,6 +54,13 @@ mvn test -pl runners/runner-liberty \
 ```bash
 mvn test -pl runners/runner-glassfish \
   "-Dglassfish.home=/path/to/glassfish8" \
+  "-Dtest=CDITests"
+```
+
+#### WildFly:
+```bash
+mvn test -pl runners/runner-wildfly \
+  "-Dwildfly.home=/path/to/wildfly" \
   "-Dtest=AsyncTests"
 ```
 
@@ -64,7 +78,7 @@ git diff
 
 ## Adding Support for a New Application Server
 
-When adding a new runner module (e.g. `runners/runner-wildfly`):
+When adding a new runner module (e.g. `runners/runner-payara` or `runners/runner-tomee`):
 
 1. **Create the module directory**: `runners/runner-<server>/src/test/resources`.
 2. **Create the child POM (`runners/runner-<server>/pom.xml`)**:
@@ -77,7 +91,7 @@ When adding a new runner module (e.g. `runners/runner-wildfly`):
 4. **Register the module**:
    - Add `<module>runners/runner-<server></module>` to the root `pom.xml`.
 5. **Update Documentation**:
-   - Document the new module in `README.md` and `TESTING.md`.
+   - Document the new module in `README.md`, `TESTING.md`, and `CONTRIBUTING.md`.
 
 ---
 
@@ -89,7 +103,7 @@ If a TCK test fails because of an internal server defect (e.g. persistence boots
 
 1. Reproduce and verify the failure using this runner.
 2. Capture the exact Maven output and server log excerpt.
-3. Report the issue to the appropriate server repository (e.g., Open Liberty or GlassFish issue tracker).
+3. Report the issue to the appropriate server repository (e.g., Open Liberty, GlassFish, or WildFly issue tracker).
 4. Keep the runner clean and conformant to the Jakarta Data specification.
 
 ---

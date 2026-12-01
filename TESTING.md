@@ -2,11 +2,12 @@
 
 ## Overview
 
-This repository provides a multi-provider test runner for executing the Jakarta Data 1.1 TCK against Jakarta EE application servers (including Open Liberty and GlassFish).
+This repository provides a multi-provider test runner for executing the Jakarta Data 1.1 TCK against Jakarta EE application servers (Open Liberty, GlassFish, and WildFly).
 
 The project is structured as a multi-module Maven reactor:
 * `runners/runner-liberty`: Open Liberty managed runner module
 * `runners/runner-glassfish`: GlassFish managed runner module (Phase 2)
+* `runners/runner-wildfly`: WildFly managed runner module (Phase 3)
 
 ---
 
@@ -14,12 +15,19 @@ The project is structured as a multi-module Maven reactor:
 
 Before running the tests, verify your environment:
 
-* **JDK 17 or 21**
+* **JDK 17 or 21** (building `jakartaee/data` `1.1.0-SNAPSHOT` locally requires **JDK 21+**)
 * **Maven 3.9+**
 * **Git**
+* **Jakarta Data 1.1 TCK in local Maven repository (`~/.m2`)**:
+  ```bash
+  git clone https://github.com/jakartaee/data.git
+  cd data
+  mvn clean install -DskipTests
+  ```
 * Pre-built target runtime:
-  * Open Liberty development build image (e.g. `/d/opensource/open-liberty/dev/build.image/wlp`)
+  * Open Liberty development build image (e.g. `/d/opensource/open-liberty/dev/build.image/wlp`, or auto-created by `liberty-maven-plugin`)
   * GlassFish 8 distribution (e.g. `/d/opensource/glassfish/glassfish8`)
+  * WildFly distribution (e.g. `/d/opensource/wildfly/dist/target/wildfly`)
 
 Verify Java and Maven:
 ```bash
@@ -62,22 +70,51 @@ mvn test -pl runners/runner-liberty \
 ```bash
 mvn test -pl runners/runner-glassfish \
   "-Dglassfish.home=/d/opensource/glassfish/glassfish8" \
+  "-Dtest=CDITests"
+```
+
+### 3. WildFly Runner (`runners/runner-wildfly` - Phase 3)
+
+#### Run against WildFly:
+```bash
+mvn test -pl runners/runner-wildfly \
+  "-Dwildfly.home=/path/to/wildfly" \
   "-Dtest=AsyncTests"
 ```
 
-### 3. Cross-Provider Execution
+### 4. Cross-Provider Execution
 
 Run the same test across all configured runner modules sequentially:
 ```bash
 mvn test \
   "-Dliberty.installDirectory=/d/opensource/open-liberty/dev/build.image/wlp" \
   "-Dglassfish.home=/d/opensource/glassfish/glassfish8" \
+  "-Dwildfly.home=/path/to/wildfly" \
   "-Dtest=AsyncTests"
 ```
 
 ---
 
+## Resuming Interrupted Runs (PowerShell Helper)
+
+`scripts/continue-run.ps1` inspects Surefire `TEST-*.xml` reports and re-runs only test suites that have not previously passed, with validation in `scripts/validate-continue-run.ps1`:
+
+```powershell
+./scripts/continue-run.ps1 -Test "ee.jakarta.tck.data.web.async.AsyncTests,ee.jakarta.tck.data.core.cdi.CDITests" -DryRun
+```
+
+> **Note:** Updating `scripts/continue-run.ps1` for per-runner report directories (`runners/runner-*/target/surefire-reports`) and `-Runner` selection is tracked in [Issue #8](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/8).
+
+---
+
 ## Runtime Verification
+
+### Provider Verification Matrix
+| Runner Module | Verified Passing | Current Gaps / Open Issues |
+| :--- | :--- | :--- |
+| `runner-liberty` | `AsyncTests`, `StatefulPersistenceEntityTests` | Persistence 4.0 query annotations (Liberty runtime limitation) |
+| `runner-glassfish` | `CDITests` (`2/2`) | `AsyncTests` injection & Derby/provisioning ([#9](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/9), [#19](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/19)) |
+| `runner-wildfly` | Reactor compilation | EE 11 protocol, `DefaultDataSource` & verification ([#10](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/10)) |
 
 ### Verifying Open Liberty Feature Installation
 When validating tests against Open Liberty, confirm from server console output that `data-1.1` is installed:
@@ -97,8 +134,8 @@ When a TCK test fails, determine whether the failure belongs to the runner harne
 
 ### Harness / Configuration Issue (Fix in this repo)
 * Port or JNDI binding conflicts
-* Arquillian adapter classpath collision
-* Embedded Derby driver missing from server shared resources
+* Arquillian adapter classpath collision or protocol mismatch
+* Embedded Derby / datasource driver missing from server shared resources
 * Arquillian container lifecycle timeout
 
 ### Runtime Implementation Defect (Report to server vendor)
@@ -107,10 +144,12 @@ When a TCK test fails, determine whether the failure belongs to the runner harne
 * Unsupported repository return types or async stage lifecycle violations
 
 When filing an issue, provide:
-1. Target runner module (`runner-liberty` or `runner-glassfish`)
+1. Target runner module (`runner-liberty`, `runner-glassfish`, or `runner-wildfly`)
 2. Exact Maven command line
 3. Full stack trace and server log excerpt
-4. Java, Maven, and target server version/commit
+4. Java, Maven, `jakarta.data-tck` version, and target server version/commit
+
+---
 
 ## Compare Surefire reports
 

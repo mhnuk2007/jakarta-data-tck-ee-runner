@@ -13,6 +13,7 @@ In-tree TCK runners within application server repositories are tightly bound to 
 * **Root Aggregator (`pom.xml`)**: Manages the Jakarta Data 1.1 TCK dependency contract, Arquillian BOMs, JUnit 5 platform, and shared test properties.
 * **Open Liberty Runner (`runners/runner-liberty`)**: Configures the Open Liberty managed Arquillian container adapter, server features, and embedded Derby data source.
 * **GlassFish Runner (`runners/runner-glassfish`)**: Configures the GlassFish managed Arquillian container adapter and JDBC resources.
+* **WildFly Runner (`runners/runner-wildfly`)**: Configures the WildFly managed Arquillian container adapter and runtime properties.
 
 ```text
 jakarta-data-tck-ee-runner/                       <-- Root aggregator & TCK BOM parent
@@ -20,18 +21,19 @@ jakarta-data-tck-ee-runner/                       <-- Root aggregator & TCK BOM 
 ├── README.md                                     <-- Project overview, architecture & quickstart
 ├── CONTRIBUTING.md                               <-- Contribution standards & PR workflows
 ├── TESTING.md                                    <-- Matrix of tested scenarios, flags & troubleshooting
-├── runners/
-│   ├── runner-liberty/                           <-- Open Liberty runner module
-│   │   ├── pom.xml                               <-- Liberty Arquillian adapter & WLP lifecycle
-│   │   └── src/
-│   │       ├── main/liberty/config/server.xml    <-- Liberty server config (DefaultDataSource, features)
-│   │       └── test/resources/arquillian.xml     <-- Liberty managed container configuration
-│   ├── runner-glassfish/                         <-- GlassFish runner module
-│   │   ├── pom.xml                               <-- GlassFish Arquillian adapter & lifecycle
-│   │   └── src/test/resources/arquillian.xml     <-- GlassFish managed container configuration
-│   └── runner-wildfly/                           <-- WildFly runner module
-│       ├── pom.xml                               <-- WildFly Arquillian adapter & lifecycle
-│       └── src/test/resources/arquillian.xml     <-- WildFly managed container configuration
+├── scripts/                                      <-- Helper scripts for resuming runs
+└── runners/
+    ├── runner-liberty/                           <-- Open Liberty runner module
+    │   ├── pom.xml                               <-- Liberty Arquillian adapter & WLP lifecycle
+    │   └── src/
+    │       ├── main/liberty/config/server.xml    <-- Liberty server config (DefaultDataSource, features)
+    │       └── test/resources/arquillian.xml     <-- Liberty managed container configuration
+    ├── runner-glassfish/                         <-- GlassFish runner module
+    │   ├── pom.xml                               <-- GlassFish Arquillian adapter & lifecycle
+    │   └── src/test/resources/arquillian.xml     <-- GlassFish managed container configuration
+    └── runner-wildfly/                           <-- WildFly runner module
+        ├── pom.xml                               <-- WildFly Arquillian adapter & lifecycle
+        └── src/test/resources/arquillian.xml     <-- WildFly managed container configuration
 ```
 
 ---
@@ -42,19 +44,31 @@ jakarta-data-tck-ee-runner/                       <-- Root aggregator & TCK BOM 
   * Asynchronous TCK tests: `ee.jakarta.tck.data.web.async.AsyncTests` (All 3 tests passed including exceptional completion).
   * Stateful persistence tests: `ee.jakarta.tck.data.standalone.persistence.stateful.StatefulPersistenceEntityTests` (Verified persistence context & Derby data source).
   * Runtime verified: Open Liberty with `data-1.1` and embedded Apache Derby `DefaultDataSource`.
-* **GlassFish Module (`runners/runner-glassfish`)**: **Integrated (Phase 2)**
-* **WildFly Module (`runners/runner-wildfly`)**: **Integrated (Phase 3)**
+* **GlassFish Module (`runners/runner-glassfish`)**: **Integrated (Phase 2 — Partial Verification)**
+  * `ee.jakarta.tck.data.core.cdi.CDITests` passed (`2/2`).
+  * `AsyncTests`, persistence packaging, and GlassFish provisioning improvements are tracked in [open issues #9 and #19](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues).
+* **WildFly Module (`runners/runner-wildfly`)**: **Integrated (Phase 3 — Pending Verification)**
+  * WildFly managed Arquillian module integrated; EE 11 protocol alignment, datasource setup, and verification are tracked in [open issue #10](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/10).
 
 ---
 
 ## Requirements
 
-* **JDK 17 or 21**
+* **JDK 17 or 21** (building `jakartaee/data` `1.1.0-SNAPSHOT` locally requires **JDK 21+**)
 * **Maven 3.9+**
 * **Git**
+* **Jakarta Data 1.1 TCK artifacts (`jakarta.data:jakarta.data-tck:1.1.0-SNAPSHOT`)**:
+  Because `1.1.0-SNAPSHOT` is under active development and not published to Maven Central, build and install it locally first:
+  ```bash
+  git clone https://github.com/jakartaee/data.git
+  cd data
+  mvn clean install -DskipTests
+  ```
+  *(Alternatively, override `-Djakarta.data.version=1.0.2` if targeting a released Jakarta Data 1.0 TCK build.)*
 * Pre-built target runtime:
-  * Open Liberty development build image (e.g. `/d/opensource/open-liberty/dev/build.image/wlp`)
+  * Open Liberty development build image (e.g. `/d/opensource/open-liberty/dev/build.image/wlp`, or auto-created by `liberty-maven-plugin`)
   * GlassFish 8 distribution (e.g. `/d/opensource/glassfish/glassfish8`)
+  * WildFly distribution (e.g. `/d/opensource/wildfly/dist/target/wildfly`)
 
 ---
 
@@ -90,7 +104,7 @@ mvn test -pl runners/runner-liberty \
 ```bash
 mvn test -pl runners/runner-glassfish \
   "-Dglassfish.home=/d/opensource/glassfish/glassfish8" \
-  "-Dtest=AsyncTests"
+  "-Dtest=CDITests"
 ```
 
 ### 3. Running Against WildFly
@@ -107,6 +121,7 @@ mvn test -pl runners/runner-wildfly \
 mvn test \
   "-Dliberty.installDirectory=/d/opensource/open-liberty/dev/build.image/wlp" \
   "-Dglassfish.home=/d/opensource/glassfish/glassfish8" \
+  "-Dwildfly.home=/path/to/wildfly" \
   "-Dtest=AsyncTests"
 ```
 
@@ -116,8 +131,17 @@ mvn test \
 
 ### Open Liberty (`runners/runner-liberty`)
 Configured in `runners/runner-liberty/src/main/liberty/config/server.xml`:
-* **Features**: `data-1.1`, `servlet-6.1`, `cdi-4.1`, `persistence-3.2` / `persistenceContainer-3.2`.
+* **Features**: `data-1.1`, `persistence-3.2`, `cdi-4.1`, `pages-4.0`, `jndi-1.0`, `localConnector-1.0`.
 * **Default Database**: Embedded Apache Derby initialized as `DefaultDataSource` in `usr/shared/resources/derby`.
+
+### GlassFish (`runners/runner-glassfish`)
+Configured in `runners/runner-glassfish/pom.xml` and `src/test/resources/arquillian.xml`:
+* **Container Adapter**: OmniFish `arquillian-glassfish-server-managed` with `Servlet 6.0` protocol and `enableDerby=true`.
+* **JDBC Resources**: `postBootCommands` creates `DerbyPool` (`org.apache.derby.jdbc.ClientDataSource`), `jdbc/DataTCK`, and `DefaultDataSource`.
+
+### WildFly (`runners/runner-wildfly`)
+Configured in `runners/runner-wildfly/pom.xml` and `src/test/resources/arquillian.xml`:
+* **Container Adapter**: `wildfly-arquillian-container-managed` (`standalone.xml`, management port `9990`).
 
 ---
 
@@ -132,7 +156,7 @@ Open Liberty currently supports a beta of Jakarta Data 1.1 alongside Jakarta Per
 
 ## Contributing
 
-Contributions are welcome. Please read:
+Contributions are welcome! Browse our [Open Issues](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues) or start with a [`good first issue`](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/labels/good%20first%20issue). Please read:
 * [CONTRIBUTING.md](CONTRIBUTING.md)
 * [TESTING.md](TESTING.md)
 * [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
