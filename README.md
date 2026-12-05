@@ -47,7 +47,9 @@ jakarta-data-tck-ee-runner/                       <-- Root aggregator & TCK BOM 
   * Runtime verified: Open Liberty with `data-1.1` and embedded Apache Derby `DefaultDataSource`.
 * **GlassFish Module (`runners/runner-glassfish`)**: **Integrated (Phase 2 — Partial Verification)**
   * `ee.jakarta.tck.data.core.cdi.CDITests` passed (`2/2`).
-  * `AsyncTests`, persistence packaging, and GlassFish provisioning improvements are tracked in [open issues #9 and #19](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues).
+  * Optional GlassFish 8 auto-provisioning via `-Pglassfish-auto-provision` (downloads from Maven Central over HTTPS with checksum verification).
+  * Derby `databaseName` scoped to `${glassfish.home}/domains/domain1/config/derbyDB`.
+  * `AsyncTests`, persistence packaging, and full TCK verification are tracked in [open issues #9 and #19](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues).
 * **WildFly Module (`runners/runner-wildfly`)**: **Integrated (Phase 3 — Pending Verification)**
   * WildFly managed Arquillian module integrated; EE 11 protocol alignment, datasource setup, and verification are tracked in [open issue #10](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/10).
 
@@ -101,6 +103,16 @@ mvn test -pl runners/runner-liberty \
 ```
 
 ### 2. Running Against GlassFish
+
+#### Option A: Auto-provision GlassFish 8 (recommended, no manual download)
+
+```bash
+mvn test -pl runners/runner-glassfish \
+  -Pglassfish-auto-provision \
+  "-Dtest=CDITests"
+```
+
+#### Option B: Use a pre-installed GlassFish 8 distribution
 
 ```bash
 mvn test -pl runners/runner-glassfish \
