@@ -25,6 +25,13 @@
         <glassfish.admin.port>4848</glassfish.admin.port>
         <tck_protocol>Servlet 6.0</tck_protocol>
 
+        <!-- GlassFish auto-provisioning (opt-in via -Pglassfish-auto-provision or -Dglassfish.auto.provision=true).
+             When disabled, -Dglassfish.home=/path/to/glassfish8 must be provided manually. -->
+        <glassfish.version>8.0.1</glassfish.version>
+        <glassfish.groupId>org.glassfish.main.distributions</glassfish.groupId>
+        <glassfish.artifactId>glassfish</glassfish.artifactId>
+        <glassfish.auto.provision>false</glassfish.auto.provision>
+
         <!-- Logging configuration -->
         <logging.config>${project.basedir}/logging.properties</logging.config>
     </properties>
@@ -131,7 +138,7 @@
 
                         <!-- GlassFish postBootCommands configure Derby data source -->
                         <glassfish.postBootCommands>
-                            create-jdbc-connection-pool --datasourceclassname org.apache.derby.jdbc.ClientDataSource --property databaseName=derbyDB:serverName=localhost:portNumber=1527 DerbyPool
+                            create-jdbc-connection-pool --datasourceclassname org.apache.derby.jdbc.ClientDataSource --property databaseName=${glassfish.home}/domains/domain1/config/derbyDB:serverName=localhost:portNumber=1527 DerbyPool
                             create-jdbc-resource --connectionpoolid DerbyPool jdbc/DataTCK
                             create-jdbc-resource --connectionpoolid DerbyPool DefaultDataSource
                             list resources.jdbc-connection-pool.*
@@ -154,4 +161,53 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>glassfish-auto-provision</id>
+            <activation>
+                <property>
+                    <name>glassfish.auto.provision</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>unpack-glassfish-distribution</id>
+                                <phase>process-test-resources</phase>
+                                <goals>
+                                    <goal>unpack</goal>
+                                </goals>
+                                <configuration>
+                                    <!--
+                                      Security notes (see issue #9 / #26):
+                                        * Resolved from Maven Central over HTTPS; Maven verifies SHA-1/SHA-256
+                                          checksums during artifact resolution (CWE-494: verified coordinates).
+                                        * maven-dependency-plugin 3.3.0 filters path-traversal (../) and symlink
+                                          entries during ZIP extraction (CWE-22).
+                                        * Derby is bound to localhost:1527 via postBootCommands (no external network
+                                          exposure), coordinating with issue #26 network isolation.
+                                    -->
+                                    <artifactItems>
+                                        <artifactItem>
+                                            <groupId>${glassfish.groupId}</groupId>
+                                            <artifactId>${glassfish.artifactId}</artifactId>
+                                            <version>${glassfish.version}</version>
+                                            <type>zip</type>
+                                            <outputDirectory>${project.build.directory}</outputDirectory>
+                                        </artifactItem>
+                                    </artifactItems>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

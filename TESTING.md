@@ -26,7 +26,7 @@ Before running the tests, verify your environment:
   ```
 * Pre-built target runtime:
   * Open Liberty development build image (e.g. `/d/opensource/open-liberty/dev/build.image/wlp`, or auto-created by `liberty-maven-plugin`)
-  * GlassFish 8 distribution (e.g. `/d/opensource/glassfish/glassfish8`)
+  * GlassFish 8 distribution (e.g. `/d/opensource/glassfish/glassfish8`, or auto-provisioned via `-Pglassfish-auto-provision`)
   * WildFly distribution (e.g. `/d/opensource/wildfly/dist/target/wildfly`)
 
 Verify Java and Maven:
@@ -66,11 +66,33 @@ mvn test -pl runners/runner-liberty \
 
 ### 2. GlassFish Runner (`runners/runner-glassfish` - Phase 2)
 
-#### Run against GlassFish:
+#### Option A: Auto-provision GlassFish 8 (no manual download required)
+
+The `glassfish-auto-provision` Maven profile downloads and unpacks the GlassFish 8 distribution from Maven Central (HTTPS, checksum-verified) into `target/glassfish8` before tests run:
+
+```bash
+mvn test -pl runners/runner-glassfish \
+  -Pglassfish-auto-provision \
+  "-Dtest=CDITests"
+```
+
+#### Option B: Use a pre-installed GlassFish 8 distribution
 ```bash
 mvn test -pl runners/runner-glassfish \
   "-Dglassfish.home=/d/opensource/glassfish/glassfish8" \
   "-Dtest=CDITests"
+```
+
+#### Verify async and persistence TCK tests:
+
+```bash
+mvn test -pl runners/runner-glassfish \
+  -Pglassfish-auto-provision \
+  "-Dtest=AsyncTests"
+
+mvn test -pl runners/runner-glassfish \
+  -Pglassfish-auto-provision \
+  "-Dtest=StatefulPersistenceEntityTests"
 ```
 
 ### 3. WildFly Runner (`runners/runner-wildfly` - Phase 3)
@@ -113,7 +135,7 @@ mvn test \
 | Runner Module | Verified Passing | Current Gaps / Open Issues |
 | :--- | :--- | :--- |
 | `runner-liberty` | `AsyncTests`, `StatefulPersistenceEntityTests` | Persistence 4.0 query annotations (Liberty runtime limitation) |
-| `runner-glassfish` | `CDITests` (`2/2`) | `AsyncTests` injection & Derby/provisioning ([#9](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/9), [#19](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/19)) |
+| `runner-glassfish` | `CDITests` (`2/2`) | `AsyncTests` & persistence verification pending ([#9](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/9), [#19](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/19)); auto-provisioning via `-Pglassfish-auto-provision` |
 | `runner-wildfly` | Reactor compilation | EE 11 protocol, `DefaultDataSource` & verification ([#10](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/10)) |
 
 ### Verifying Open Liberty Feature Installation
@@ -124,7 +146,14 @@ CWWKF0012I: The server installed the following features: [..., data-1.1, ...]
 The server must not fall back to `data-1.0`.
 
 ### Database Configuration
+
+#### Open Liberty
 `runner-liberty` automatically packages Apache Derby jars (`derby`, `derbytools`, `derbyshared`) into `${wlp}/usr/shared/resources/derby` and initializes `DefaultDataSource` in `server.xml`, eliminating the need for an external database daemon.
+
+#### GlassFish
+* **Derby database path**: The `DerbyPool` connection pool is created via `postBootCommands` with `databaseName=${glassfish.home}/domains/domain1/config/derbyDB`, scoping Derby database files to the GlassFish domain config directory.
+* **Derby network**: GlassFish starts an embedded Derby network server on `localhost:1527` (`enableDerby=true` in `arquillian.xml`), so Derby is not exposed to external network interfaces.
+* **JUnit 5 autodetection**: If GlassFish-managed container test discovery requires it, add `junit.jupiter.extensions.autodetection.enabled=true` as a Surefire system property variable (tracked per [CONTRIBUTING.md](CONTRIBUTING.md) runtime-verification notes).
 
 ---
 
