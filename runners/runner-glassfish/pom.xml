@@ -24,6 +24,9 @@
         <tck_port>8080</tck_port>
         <glassfish.admin.port>4848</glassfish.admin.port>
         <tck_protocol>Servlet 6.0</tck_protocol>
+
+        <!-- Logging configuration -->
+        <logging.config>${project.basedir}/logging.properties</logging.config>
     </properties>
 
     <dependencies>
@@ -133,6 +136,9 @@
                             create-jdbc-resource --connectionpoolid DerbyPool DefaultDataSource
                             list resources.jdbc-connection-pool.*
                         </glassfish.postBootCommands>
+
+                        <!-- Logging -->
+                        <java.util.logging.config.file>${logging.config}</java.util.logging.config.file>
 
                         <jakarta.tck.skip.deployment>false</jakarta.tck.skip.deployment>
                     </systemPropertyVariables>

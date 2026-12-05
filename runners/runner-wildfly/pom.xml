@@ -24,6 +24,9 @@
         <tck_port>8080</tck_port>
         <wildfly.management.port>9990</wildfly.management.port>
         <tck_protocol>Servlet 5.0</tck_protocol>
+
+        <!-- Logging configuration -->
+        <logging.config>${project.basedir}/logging.properties</logging.config>
     </properties>
 
     <dependencies>
@@ -126,6 +129,9 @@
                         <tck_username>${tck_username}</tck_username>
                         <tck_password>${tck_password}</tck_password>
                         <tck_protocol>${tck_protocol}</tck_protocol>
+
+                        <!-- Logging -->
+                        <java.util.logging.config.file>${logging.config}</java.util.logging.config.file>
 
                         <jakarta.tck.skip.deployment>false</jakarta.tck.skip.deployment>
                     </systemPropertyVariables>
