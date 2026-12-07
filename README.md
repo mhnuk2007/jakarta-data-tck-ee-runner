@@ -186,6 +186,9 @@ This project is licensed under the **Eclipse Public License 2.0**. See [LICENSE]
 
 **Mohan Lal** &mdash; [@mhnuk2007](https://github.com/mhnuk2007)
 
+### Upstream Jakarta EE Contributions
+* **Eclipse GlassFish 8.0.5**: Contributed the MongoDB Jakarta Data repository smoke test ([eclipse-ee4j/glassfish#26218](https://github.com/eclipse-ee4j/glassfish/pull/26218)), listed in the official [GlassFish 8.0.5 Release Notes](https://github.com/eclipse-ee4j/glassfish/releases/tag/8.0.5) and [OmniFish 8.0.5 Release Announcement](https://omnifish.ee/eclipse-glassfish-8-0-5/).
+
 ## Compare test results
 
 After running the provider modules, run
