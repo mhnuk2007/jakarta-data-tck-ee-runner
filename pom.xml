@@ -47,10 +47,10 @@
         <maven.comp.plugin.version>3.15.0</maven.comp.plugin.version>
         <maven.surefire.plugin.version>3.5.6</maven.surefire.plugin.version>
 
-        <!-- Common TCK Defaults -->
+        <!-- Common TCK Defaults; credentials are opt-in via Maven CLI properties. -->
         <tck_hostname>localhost</tck_hostname>
-        <tck_username>admin</tck_username>
-        <tck_password>adminpwd</tck_password>
+        <tck_username></tck_username>
+        <tck_password></tck_password>
         <includedTests>web &amp; persistence</includedTests>
     </properties>
 
