@@ -21,6 +21,8 @@
         <derby.version>10.17.1.0</derby.version>
 
         <!-- Open Liberty installation directory -->
+        <!-- Set true for compile-only CI validation; local server creation stays enabled by default -->
+        <liberty.create.skip>false</liberty.create.skip>
         <liberty.installDirectory>${project.build.directory}/liberty/wlp</liberty.installDirectory>
         <wlp>${liberty.installDirectory}</wlp>
 
@@ -182,6 +184,9 @@
                         <goals>
                             <goal>create</goal>
                         </goals>
+                        <configuration>
+                            <skip>${liberty.create.skip}</skip>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

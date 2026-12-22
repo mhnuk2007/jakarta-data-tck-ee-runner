@@ -39,7 +39,17 @@ jobs:
           mvn -B -f ../data-tck-source/pom.xml clean install -DskipTests
 
       - name: Compile reactor (test-compile)
-        run: mvn -B -ntp test-compile
+        run: mvn -B -ntp test-compile -Dliberty.create.skip=true
+
+  tck-report-tests:
+    name: TCK report regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
 
       - name: Run TCK report regression tests
         run: python3 -B -m unittest discover -s scripts -p 'test_tck_report.py'
