@@ -53,3 +53,20 @@ jobs:
 
       - name: Run TCK report regression tests
         run: python3 -B -m unittest discover -s scripts -p 'test_tck_report.py'
+
+  tck-diagnostics-tests:
+    name: TCK diagnostics tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Run diagnostics regression tests
+        run: python -B -m unittest discover -s scripts -p 'test_tck_diagnostics.py'
