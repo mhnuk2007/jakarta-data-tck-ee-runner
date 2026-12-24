@@ -21,6 +21,40 @@ mvn -B validate
 
 Use the same Maven settings and local repository for both builds. Record both Git revisions. A fresh local Maven repository per investigation prevents another build from overwriting the same snapshot. If using `-Dmaven.repo.local`, pass the same absolute path to every command.
 
+## Check environment readiness
+
+Use the standard-library diagnostics command after preparing the snapshot and before starting a selected provider. It reads Java and Maven distribution metadata, checks for the matching local TCK/API JARs and POMs, inspects the selected server layout and database prerequisites, and briefly probes IPv4 loopback TCP ports. It does not invoke Maven or Java, download artifacts, start servers, connect to databases, or write configuration.
+
+Bash:
+
+```bash
+python3 -B scripts/tck_diagnostics.py liberty --server-home "/path/to/test servers/wlp"
+python3 -B scripts/tck_diagnostics.py glassfish --glassfish-auto-provision
+python3 -B scripts/tck_diagnostics.py wildfly --local-repo "/path/to/local repository" --port http=18080
+```
+
+PowerShell:
+
+```powershell
+py -3 -B scripts/tck_diagnostics.py liberty --server-home 'D:\test servers\wlp'
+py -3 -B scripts/tck_diagnostics.py glassfish --glassfish-auto-provision
+py -3 -B scripts/tck_diagnostics.py wildfly --local-repo 'D:\local repository' --port management=19990
+```
+
+- With no `--server-home`, the command checks `WLP_HOME`, `GF_HOME` or `WF_HOME` for the selected provider, then the module's default target layout. A missing managed Liberty distribution, or a missing default GlassFish distribution with the auto-provision flag, is a warning. Explicit external homes must exist.
+- The default local repository is `~/.m2/repository`. Pass the same repository as Maven via `--local-repo`. The command reads the checkout's default Jakarta Data version; it does not resolve Maven settings, mirrors, effective properties, or snapshot identity.
+- Default ports: Liberty HTTP 9080; GlassFish HTTP 8080, admin 4848 and Derby 1527; WildFly HTTP 8080 and management 9990. Repeat `--port NAME=NUMBER` to check different ports; this only changes the diagnostic probe, not the runner or server listener settings.
+- For Liberty, missing cached Derby driver JARs are a warning because Maven can resolve dependencies separately. GlassFish JDBC resources and WildFly datasource bindings require manual verification.
+- `PASS` means the specific probe succeeded; `WARN` means additional manual or provisioning work may be needed; `FAIL` means a required readiness check failed. Exit 0 means no failed check (warnings may exist), 1 means at least one failed check, and 2 means CLI usage error. A free loopback port can change immediately; no check guarantees runtime or database compatibility. Verify the effective Maven JDK separately.
+
+Run the synthetic tests with:
+
+```sh
+python3 -B -m unittest discover -s scripts -p 'test_tck_diagnostics.py'
+```
+
+On Windows, use `py -3` in place of `python3`. The fixtures test native launcher discovery, missing tools and artifacts, paths with spaces, occupied ports, selected-provider isolation, and read-only behavior without a server installation.
+
 ## Select tests
 
 Choose a module with `-pl`. Surefire scans `jakarta.data:jakarta.data-tck`. Use `-Dtest=ClassName` or `-Dtest=ClassName#methodName`. Quote each entire property argument in PowerShell. The parent supplies the JUnit tag expression `web & persistence` through `includedTests`. Both tags must match. The [upstream annotations](https://github.com/jakartaee/data/tree/c65e7ba49bc96ab382ac7ffc8517c02026bb0519/tck/src/main/java/ee/jakarta/tck/data/framework/junit/anno) can contribute several tags to a class.
