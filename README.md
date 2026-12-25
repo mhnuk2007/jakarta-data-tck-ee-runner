@@ -1,5 +1,7 @@
 # Jakarta Data TCK Multi-Provider Runner
 
+[![Reactor CI](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/actions/workflows/ci.yml)
+
 Run a Jakarta Data Technology Compatibility Kit (TCK) test against a Jakarta EE server without rebuilding the server repository. Maven selects the runner module and Arquillian manages the deployment. The local report compares test counts across servers.
 
 This independent developer tool helps reproduce failures. Selected test results do not establish Jakarta EE certification.
