@@ -4,6 +4,8 @@
 import argparse
 import csv
 import io
+import os
+import stat
 import sys
 from html import escape
 from pathlib import Path
@@ -16,31 +18,67 @@ PROVIDERS = {
 }
 FIELDS = ("pass", "fail", "error", "skip")
 
+MAX_REPORT_BYTES = 16 * 1024 * 1024
+
+
+class ReportTreeBuilder(ElementTree.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        # Reject the DTD before its internal subset can define entities.
+        raise ValueError("DTD and entity declarations are not allowed")
+
+
+def reject_link(path):
+    if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+        raise ValueError(f"{path}: linked reports are not supported")
+
+
+def report_paths(root, provider):
+    folder = root
+    reject_link(folder)
+    for part in ("runners", f"runner-{provider}", "target", "surefire-reports"):
+        folder = folder / part
+        reject_link(folder)
+    return sorted(folder.glob("TEST-*.xml"))
+
 
 def read_report(path, *, include_cases=False):
+    path = Path(path)
+    reject_link(path)
     try:
-        suite = ElementTree.parse(path).getroot()
+        if not stat.S_ISREG(path.lstat().st_mode):
+            raise ValueError("expected a regular file")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            data = stream.read(MAX_REPORT_BYTES + 1)
+        if len(data) > MAX_REPORT_BYTES:
+            raise ValueError("report exceeds size limit")
+        parser = ElementTree.XMLParser(target=ReportTreeBuilder())
+        suite = ElementTree.fromstring(data, parser=parser)
         name = suite.get("name")
         if suite.tag != "testsuite" or not name:
             raise ValueError("expected a named Surefire testsuite")
-        total = int(suite.attrib["tests"])
-        failed, errors, skipped = (
-            int(suite.get(field, "0")) for field in ("failures", "errors", "skipped")
-        )
+        try:
+            total = int(suite.attrib["tests"])
+            failed, errors, skipped = (
+                int(suite.get(field, "0")) for field in ("failures", "errors", "skipped")
+            )
+        except (KeyError, ValueError) as exc:
+            raise ValueError("invalid test counts") from exc
         passed = total - failed - errors - skipped
         counts = (passed, failed, errors, skipped)
         if min(counts) < 0:
             raise ValueError("invalid test counts")
         return (name, counts, suite) if include_cases else (name, counts)
-    except (ElementTree.ParseError, KeyError, OSError, ValueError) as exc:
+    except (ElementTree.ParseError, LookupError, OSError, UnicodeError) as exc:
+        raise ValueError(f"{path}: invalid or unreadable report") from exc
+    except ValueError as exc:
         raise ValueError(f"{path}: {exc}") from exc
 
 
 def load_reports(root):
     reports = {}
     for provider in PROVIDERS:
-        folder = root / "runners" / f"runner-{provider}" / "target" / "surefire-reports"
-        for path in sorted(folder.glob("TEST-*.xml")):
+        for path in report_paths(root, provider):
             name, counts = read_report(path)
             by_provider = reports.setdefault(name, {})
             previous = by_provider.get(provider, (0, 0, 0, 0))
@@ -62,9 +100,21 @@ def comparison_rows(reports):
         yield name, counts, status(counts)
 
 
+def csv_cell(value):
+    stripped = value.lstrip()
+    prefix = value[:len(value) - len(stripped)]
+    if stripped.startswith(("=", "+", "-", "@")) or any(c in prefix for c in "\t\r\n"):
+        return "'" + value
+    return value
+
+
+def markdown_cell(value):
+    return escape(value).replace("|", "&#124;").replace("\n", " ").replace("\r", " ")
+
+
 def render_csv(reports):
     output = io.StringIO()
-    writer = csv.writer(output, lineterminator="\n")
+    writer = csv.writer(output, lineterminator="\n", quoting=csv.QUOTE_ALL)
     writer.writerow([
         "Test class",
         *(f"{provider} {field}" for provider in PROVIDERS.values() for field in FIELDS),
@@ -72,7 +122,7 @@ def render_csv(reports):
     ])
     for name, counts, comparison in comparison_rows(reports):
         values = [v for count in counts for v in (count if count is not None else ("",) * 4)]
-        writer.writerow([name, *values, comparison])
+        writer.writerow([csv_cell(name), *values, comparison])
     return output.getvalue()
 
 
@@ -88,7 +138,7 @@ def render_markdown(reports):
     for name, counts, comparison in comparison_rows(reports):
         values = [" / ".join(map(str, count)) if count is not None else "—" for count in counts]
         label = f"**{comparison}**" if comparison.startswith("Different") else comparison
-        safe_name = escape(name).replace("|", "&#124;").replace("\n", " ")
+        safe_name = markdown_cell(name)
         lines.append("| " + " | ".join([safe_name, *values, label]) + " |")
     return "\n".join(lines) + "\n"
 
@@ -97,8 +147,7 @@ def load_case_reports(root):
     reports = {}
     incomplete = set()
     for provider in PROVIDERS:
-        folder = root / "runners" / f"runner-{provider}" / "target" / "surefire-reports"
-        for path in sorted(folder.glob("TEST-*.xml")):
+        for path in report_paths(root, provider):
             suite_name, counts, suite = read_report(path, include_cases=True)
             cases = suite.findall("testcase")
             by_case = reports.setdefault(suite_name, {})
@@ -152,11 +201,10 @@ def render_cases(reports, incomplete, format):
             for suite, classname, name, values, comparison in case_rows(reports, incomplete))
     if format == "csv":
         output = io.StringIO()
-        writer = csv.writer(output, lineterminator="\n")
+        writer = csv.writer(output, lineterminator="\n", quoting=csv.QUOTE_ALL)
         writer.writerow(headers)
         for row in rows:
-            writer.writerow(["'" + value if value.lstrip().startswith(("=", "+", "-", "@"))
-                             or value.startswith(("\t", "\r", "\n")) else value for value in row])
+            writer.writerow([csv_cell(value) for value in row])
         return output.getvalue()
     lines = ["# Jakarta Data TCK case comparison", "",
              "Missing means no matching case; incomplete means case details are insufficient.",
@@ -165,8 +213,7 @@ def render_cases(reports, incomplete, format):
              "| " + " | ".join(headers) + " |",
              "| " + " | ".join(["---"] * len(headers)) + " |"]
     for row in rows:
-        cells = [escape(v).replace("|", "&#124;").replace("\n", " ").replace("\r", " ")
-                 for v in row]
+        cells = [markdown_cell(v) for v in row]
         if row[-1].startswith("Different"):
             cells[-1] = f"**{cells[-1]}**"
         lines.append("| " + " | ".join(cells) + " |")

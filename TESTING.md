@@ -176,6 +176,12 @@ For example, if Liberty and WildFly fail method `a` while GlassFish fails method
 
 If all tests were skipped, the pass count is zero. Repeated files can inflate totals. Run identity checks are planned in [#38](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/38).
 
+### Report input and CSV protection
+
+Each XML report must be a regular file no larger than 16 MiB. The reporter rejects symbolic links and, where Python can detect them, directory junctions at the checkout root, along the path to each report, or at the report itself. It rejects DTD and entity declarations but accepts literal declaration text in CDATA and comments.
+
+To prevent spreadsheet formula injection, both CSV views prefix names with an apostrophe if the first non-whitespace character is `=`, `+`, `-` or `@`, or if the leading whitespace contains a tab, carriage return or newline.
+
 ## Diagnosing & Reporting Failures
 
 Start with [troubleshooting](TROUBLESHOOTING.md). Record both Git revisions, the sanitized command, OS, JDK, Maven, server build, database, selected tags and methods, module status and counts. Include only reviewed excerpts showing the earliest relevant error. Use the [issue forms](https://github.com/mhnuk2007/jakarta-data-tck-ee-runner/issues/new/choose) for public triage and the [private reporting channel](SECURITY.md) for security concerns.

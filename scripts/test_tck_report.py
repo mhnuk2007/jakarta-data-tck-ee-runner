@@ -15,6 +15,86 @@ class ReportTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
 
+    def test_csv_neutralizes_spreadsheet_prefixes_in_both_views(self):
+        for name in ("=1+1", " +2", "-3", "@name", "  \ttext", " \rtext", "\ntext"):
+            output = render_csv({name: {"liberty": (1, 0, 0, 0)}})
+            row = next(csv.DictReader(io.StringIO(output, newline="")))
+            self.assertEqual(row["Test class"], "'" + name)
+            self.write_cases("liberty", [(name, None)], file="TEST-input.xml")
+            self.assertEqual(self.case_csv()[0]["Test case"], "'" + name)
+
+    def test_multiline_class_stays_in_one_markdown_row(self):
+        self.write("liberty", "one&#13;two&#10;three", tests=1, file="TEST-input.xml")
+        self.assertIn("| one two three |", render_markdown(load_reports(self.root)))
+
+    def report_path(self):
+        folder = self.root / "runners/runner-liberty/target/surefire-reports"
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder / "TEST-input.xml"
+
+    def test_accepts_declaration_text_in_both_views(self):
+        path = self.report_path()
+        text = '<!DOCTYPE html> <!ENTITY label "sample">'
+        for output in (f"<![CDATA[{text}]]>", f"<!-- {text} -->", f"<?log {text}?>"):
+            with self.subTest(output=output):
+                path.write_text(
+                    '<testsuite name="tck.Sample" tests="1"><testcase name="method">'
+                    f'<system-out>{output}</system-out></testcase></testsuite>',
+                    encoding="utf-8",
+                )
+                self.assertEqual(load_reports(self.root)["tck.Sample"]["liberty"], (1, 0, 0, 0))
+                self.assertEqual(self.case_csv()[0]["Open Liberty"], "pass")
+
+    def test_rejects_declarations_in_both_views(self):
+        from tck_report import load_case_reports
+        path = self.report_path()
+        for encoding in ("utf-8", "utf-16"):
+            for xml in (
+                '<!DOCTYPE testsuite><testsuite name="sample" tests="1"/>',
+                '<!DOCTYPE testsuite [<!ENTITY label "sample">]>'
+                '<testsuite name="&label;" tests="1"/>',
+            ):
+                with self.subTest(encoding=encoding, xml=xml):
+                    path.write_bytes(xml.encode(encoding))
+                    for load in (load_reports, load_case_reports):
+                        with self.assertRaisesRegex(ValueError, "declaration"):
+                            load(self.root)
+
+    def test_report_size_boundary(self):
+        from unittest.mock import patch
+        path = self.report_path()
+        data = b'<testsuite name="normal" tests="1"/>'
+        with patch("tck_report.MAX_REPORT_BYTES", len(data), create=True):
+            path.write_bytes(data)
+            self.assertIn("normal", load_reports(self.root))
+            path.write_bytes(data + b" ")
+            with self.assertRaisesRegex(ValueError, "size"):
+                load_reports(self.root)
+
+    def test_rejects_linked_report_and_directory(self):
+        path = self.report_path()
+        other = self.root / "other"
+        other.mkdir()
+        target = other / path.name
+        target.write_bytes(b'<testsuite name="other" tests="1"/>')
+        try:
+            path.symlink_to(target)
+        except OSError as exc:
+            self.skipTest(str(exc))
+        with self.assertRaisesRegex(ValueError, "link"):
+            load_reports(self.root)
+        path.unlink()
+        path.parent.rmdir()
+        path.parent.symlink_to(other, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "link"):
+            load_reports(self.root)
+
+    def test_bad_count_does_not_echo_input(self):
+        self.write("liberty", "valid", tests="private-value")
+        with self.assertRaises(ValueError) as caught:
+            load_reports(self.root)
+        self.assertNotIn("private-value", str(caught.exception))
+
     def write(self, provider, name, *, tests, failures=0, errors=0, skipped=0, file=None):
         folder = self.root / "runners" / f"runner-{provider}" / "target" / "surefire-reports"
         folder.mkdir(parents=True, exist_ok=True)
